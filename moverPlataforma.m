@@ -4,7 +4,7 @@ function moverPlataforma(betaX,betaY,puerto)
 %% LIMITE DE SEGURIDAD
 %% =====================================================
 
-betaMaxIK = 12;
+betaMaxIK = 15;
 
 %% =====================================================
 %% APLICAR NUEVO PUNTO DE REPOSO
