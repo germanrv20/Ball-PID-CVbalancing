@@ -14,12 +14,15 @@ t_inicial = 0;
 angulo_inicial = 0;
 radio_circular = 0;  % Se define el radio de la circunferencia en función del click
 
+
 listaCamaras = webcamlist;
 fprintf('Camaras disponibles:\n\n');
 for k = 1:length(listaCamaras)
     fprintf('%d -> %s\n', k, listaCamaras{k});
 end
-indiceCamara = 1;
+
+indiceCamara = 2;
+
 cam = webcam(indiceCamara);
 if any(strcmp(cam.AvailableResolutions, '640x480'))
     cam.Resolution = '640x480';
@@ -69,7 +72,7 @@ if exist('dlqr', 'file')
 else
     P = Q_lqi;
     for i = 1:600
-        P = Q_lqi + Ad_aug'P*Ad_aug - (Ad_aug'*P*Bd_aug)/(R_lqi + Bd_aug'*P*Bd_aug)(Bd_aug'*P*Ad_aug);
+        P = Q_lqi + Ad_aug'*P*Ad_aug - (Ad_aug'*P*Bd_aug)/(R_lqi + Bd_aug'*P*Bd_aug)*(Bd_aug'*P*Ad_aug);
     end
     K = (R_lqi + Bd_aug'*P*Bd_aug) \ (Bd_aug'*P*Ad_aug);
     
@@ -175,10 +178,10 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
 
     if modo_circular
         % Aumento del ángulo con respecto al tiempo: círculo
-        angulo = w*(t_Actual-t_inicial)+angulo_inicial;
+        angulo_circular = w*(t_Actual-t_inicial)+angulo_inicial;
         % Se pasa de coordenadas polares a cartesianas
-        x_referencia = radio_circular*cos(angulo);
-        y_referencia = radio_circular*sin(angulo);
+        x_referencia = radio_circular*cos(angulo_circular);
+        y_referencia = radio_circular*sin(angulo_circular);
     end
     
     radioBase_mm = radioBase*10;
@@ -213,7 +216,6 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
             end
         end
         
-
         setappdata(fig, 'HacerClick', []);
     end
 
@@ -296,9 +298,6 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
             betaHistY = zeros(nPred, 1);
             t_Anterior = t_Actual;
         end
-              % Registrar muestra sin detección (Detectada = 0)
-        registroControlPD('guardar', [t_Actual, NaN, NaN, NaN, NaN, NaN, betaX, betaY, 0, 0, NaN, NaN, 0]);
-
         if isgraphics(fig) && mod(contadorVis, 3) == 0
             set(hBola, 'XData', NaN, 'YData', NaN);
             title(sprintf('Giro: %.1f° (Marcador: %d) | Esperando bola...', angulo, marcadorOk));
@@ -308,7 +307,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
     end
     
     tUltimaBola = t_Actual;
-    
+  
     % Error en marco dextrógiro fijo de cámara (+X derecha, +Y arriba)
     posX = (centroBola_x - centro_x) * mmPorPixel;
     posY = (centro_y - centroBola_y) * mmPorPixel;
@@ -411,7 +410,6 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
         betaX = max(min(betaX_rot, betaMax), -betaMax);
         betaY = max(min(-betaY_rot, betaMax), -betaMax);
         
-  
         registroControlPD('guardar', [t_Actual, errX, errY, hypot(errX, errY), xEst(2), yEst(2), betaX, betaY, x_referencia, y_referencia, -errX, -errY, 1]);
         moverPlataforma(betaX, betaY, puerto);
     end
