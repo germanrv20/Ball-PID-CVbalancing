@@ -10,8 +10,8 @@ radioMaxClick_mm = 60;  % Radio máximo que deja hacer click
 modo_circular = false;   % Variable para seguir trayectoria circular
 T = 6.5;    % Periodo (vuelta completa)
 w = 2*pi/T; % Frecuencia angular
-t_inicio = 0;
-fase_inicio = 0;
+t_inicial = 0;
+angulo_inicial = 0;
 radio_circular = 0;  % Se define el radio de la circunferencia en función del click
 
 listaCamaras = webcamlist;
@@ -135,13 +135,13 @@ contadorVis = 0;
 
 registroControlPD('iniciar');
 tic;
-tAnt = toc;
-tUltimaBola = tAnt;
+t_Anterior = toc;
+tUltimaBola = t_Anterior;
 
 %% 4. Bucle de control LQI Predictivo
 while isgraphics(fig) && ~getappdata(fig, 'cerrar')
     img = snapshot(cam);
-    tAhora = toc;
+    t_Actual = toc;
     [centroBola_x, centroBola_y, centro_x, centro_y, radioBase, mmPorPixel, baseDetectada, bolaDetectada] = detectarBolas(img);
     
     % Se vuelve al centro si se presiona el Espacio
@@ -157,11 +157,14 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
 
     if getappdata(fig, 'TeclaC')
         if ~modo_circular
+            % Se calcula el radio del punto actual
             radio = min(hypot(x_referencia, y_referencia), radioMaxClick_mm);
-            if radio > 2.0
+            if radio > 2.0      % Para que el círculo no sea muy pequeño
                 radio_circular = radio;
-                fase_inicio = atan2(y_referencia, x_referencia);
-                t_inicio= tAhora;
+                % Se calcula el ángulo del punto actual. Paso a coordenadas
+                % polares
+                angulo_inicial = atan2(y_referencia, x_referencia);
+                t_inicial= t_Actual;
                 modo_circular = true;
             end
         else
@@ -171,9 +174,11 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
     end
 
     if modo_circular
-        fase = w*(tAhora-t_inicio)+fase_inicio;
-        x_referencia = radio_circular*cos(fase);
-        y_referencia = radio_circular*sin(fase);
+        % Aumento del ángulo con respecto al tiempo: círculo
+        angulo = w*(t_Actual-t_inicial)+angulo_inicial;
+        % Se pasa de coordenadas polares a cartesianas
+        x_referencia = radio_circular*cos(angulo);
+        y_referencia = radio_circular*sin(angulo);
     end
     
     radioBase_mm = radioBase*10;
@@ -264,9 +269,9 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
     end
     
     if ~baseDetectada || ~bolaDetectada
-        if kalmanIniciado && ((tAhora - tUltimaBola) < 0.5)
-            dt_blur = max(min(tAhora - tAnt, 0.10), 0.015);
-            tAnt = tAhora;
+        if kalmanIniciado && ((t_Actual - tUltimaBola) < 0.5)
+            dt_blur = max(min(t_Actual - t_Anterior, 0.10), 0.015);
+            t_Anterior = t_Actual;
             Ad_blur = [1, dt_blur; 0, exp(-amortig * dt_blur)];
             xEst = Ad_blur * xEst;
             yEst = Ad_blur * yEst;
@@ -289,10 +294,10 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
             betaY = 0;
             betaHistX = zeros(nPred, 1);
             betaHistY = zeros(nPred, 1);
-            tAnt = tAhora;
+            t_Anterior = t_Actual;
         end
               % Registrar muestra sin detección (Detectada = 0)
-        registroControlPD('guardar', [tAhora, NaN, NaN, NaN, NaN, NaN, betaX, betaY, 0, 0, NaN, NaN, 0]);
+        registroControlPD('guardar', [t_Actual, NaN, NaN, NaN, NaN, NaN, betaX, betaY, 0, 0, NaN, NaN, 0]);
 
         if isgraphics(fig) && mod(contadorVis, 3) == 0
             set(hBola, 'XData', NaN, 'YData', NaN);
@@ -302,7 +307,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
         continue;
     end
     
-    tUltimaBola = tAhora;
+    tUltimaBola = t_Actual;
     
     % Error en marco dextrógiro fijo de cámara (+X derecha, +Y arriba)
     posX = (centroBola_x - centro_x) * mmPorPixel;
@@ -319,11 +324,11 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
     end
     
     esFrameNuevo = isnan(errX_ant) || (abs(errX - errX_ant) > 1e-6) || ...
-                   (abs(errY - errY_ant) > 1e-6) || ((tAhora - tAnt) >= 0.032);
+                   (abs(errY - errY_ant) > 1e-6) || ((t_Actual - t_Anterior) >= 0.032);
     
     if esFrameNuevo
-        dt = max(min(tAhora - tAnt, 0.15), 0.015);
-        tAnt = tAhora;
+        dt = max(min(t_Actual - t_Anterior, 0.15), 0.015);
+        t_Anterior = t_Actual;
         
         Ad_real = [1, dt;
                    0, exp(-amortig * dt)];
@@ -407,7 +412,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
         betaY = max(min(-betaY_rot, betaMax), -betaMax);
         
   
-        registroControlPD('guardar', [tAhora, errX, errY, hypot(errX, errY), xEst(2), yEst(2), betaX, betaY, x_referencia, y_referencia, -errX, -errY, 1]);
+        registroControlPD('guardar', [t_Actual, errX, errY, hypot(errX, errY), xEst(2), yEst(2), betaX, betaY, x_referencia, y_referencia, -errX, -errY, 1]);
         moverPlataforma(betaX, betaY, puerto);
     end
     
