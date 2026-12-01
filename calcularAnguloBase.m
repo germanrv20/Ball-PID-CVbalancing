@@ -7,14 +7,14 @@ function anguloGiro = calcularAnguloBase(img, centro_x, centro_y, radioBase)
     % Geometría física real (en cm)
     radioDiscoCm    = 7.5;  % Radio de la plataforma azul
     radioPegatinaCm = 8.0;  % Radio al centro de las pegatinas
-    desfaseCm       = 0.5;  % Desfase tangencial respecto a los ejes reales
+    desfaseCm       = 0.0;  % Desfase tangencial respecto a los ejes reales (cm)
 
     pxPorCm   = radioBase / radioDiscoCm;
     desfasePx = desfaseCm * pxPorCm;
 
-    % 1. RECORTAR REGIÓN DE INTERÉS (ROI) ALREDEDOR DE LA BASE PARA MÁXIMA VELOCIDAD
+    % 1. RECORTAR REGIÓN DE INTERÉS (ROI) ALREDEDOR DE LA BASE 
     [alto, ancho, ~] = size(img);
-    radioMaxPx = ceil(10.5 * pxPorCm);
+    radioMaxPx = ceil(9.8 * pxPorCm);
 
     xMin = max(1, floor(centro_x - radioMaxPx));
     xMax = min(ancho, ceil(centro_x + radioMaxPx));
@@ -25,11 +25,11 @@ function anguloGiro = calcularAnguloBase(img, centro_x, centro_y, radioBase)
     cxRoi = centro_x - xMin + 1;
     cyRoi = centro_y - yMin + 1;
 
-    % 2. MÁSCARA DE ANILLO EN EL ROI (6.0 cm a 10.5 cm)
+    % 2. MÁSCARA DE ANILLO EN EL ROI (6.5 cm a 9.5 cm)
     [altoRoi, anchoRoi, ~] = size(roi);
     [X, Y] = meshgrid(1:anchoRoi, 1:altoRoi);
     distCm = hypot(X - cxRoi, Y - cyRoi) / pxPorCm;
-    mascaraAnillo = (distCm >= 6.0) & (distCm <= 10.5);
+    mascaraAnillo = (distCm >= 6.5) & (distCm <= 9.5);
 
     % 3. SEGMENTACIÓN HSV DENTRO DEL ANILLO
     hsv = rgb2hsv(im2single(roi));
@@ -37,19 +37,20 @@ function anguloGiro = calcularAnguloBase(img, centro_x, centro_y, radioBase)
     S = hsv(:, :, 2);
     V = hsv(:, :, 3);
 
-    bwNaranja = (H >= 0.01 & H <= 0.11) & (S > 0.58) & (V > 0.45) & mascaraAnillo;
-    bwVerde   = (H >= 0.20 & H <= 0.48) & (S > 0.25) & (V > 0.18) & mascaraAnillo;
+    % Blanco: saturación muy baja y brillo alto (H es irrelevante en blanco)
+    bwBlanco = (S <= 0.22) & (V >= 0.72) & mascaraAnillo;
+    bwVerde  = (H >= 0.20 & H <= 0.48) & (S > 0.25) & (V > 0.18) & mascaraAnillo;
 
-    bwNaranja = bwareaopen(bwNaranja, 35);
-    bwVerde   = bwareaopen(bwVerde,   35);
+    bwBlanco = bwareaopen(bwBlanco, 35);
+    bwVerde  = bwareaopen(bwVerde,  35);
 
-    % 4. CALCULAR ÁNGULO DE CADA MARCADOR CON DESFASE DE 0.5 CM
-    angNaranja = obtenerAnguloMarcador(bwNaranja, cxRoi, cyRoi, radioPegatinaCm, pxPorCm, -desfasePx);
-    angVerde   = obtenerAnguloMarcador(bwVerde,   cxRoi, cyRoi, radioPegatinaCm, pxPorCm, -desfasePx);
+    % 4. CALCULAR ÁNGULO DE CADA MARCADOR CON DESFASE
+    angBlanco = obtenerAnguloMarcador(bwBlanco, cxRoi, cyRoi, radioPegatinaCm, pxPorCm, -desfasePx);
+    angVerde  = obtenerAnguloMarcador(bwVerde,  cxRoi, cyRoi, radioPegatinaCm, pxPorCm, -desfasePx);
 
-    % 5. SELECCIÓN Y RESPALDO (NARANJA = EJE X, VERDE = EJE Y)
-    if ~isnan(angNaranja)
-        anguloGiro = mod(angNaranja + 180, 360);
+    % 5. SELECCIÓN Y RESPALDO (BLANCO = EJE X, VERDE = EJE Y)
+    if ~isnan(angBlanco)
+        anguloGiro = mod(angBlanco + 180, 360);
     elseif ~isnan(angVerde)
         anguloGiro = mod(angVerde - 90, 360);
     else
@@ -71,7 +72,7 @@ function angulo = obtenerAnguloMarcador(bw, cx, cy, radioPegatinaCm, pxPorCm, de
         relAspecto = stats(k).MajorAxisLength / stats(k).MinorAxisLength;
         distCm     = hypot(stats(k).Centroid(1) - cx, stats(k).Centroid(2) - cy) / pxPorCm;
 
-        if stats(k).Solidity > 0.65 && relAspecto < 12.0 && abs(distCm - radioPegatinaCm) <= 1.4
+        if stats(k).Solidity > 0.65 && relAspecto < 12.0 && abs(distCm - radioPegatinaCm) <= 1.1
             if stats(k).Area > areaMax
                 areaMax = stats(k).Area;
                 cMejor  = stats(k).Centroid;
@@ -84,7 +85,7 @@ function angulo = obtenerAnguloMarcador(bw, cx, cy, radioPegatinaCm, pxPorCm, de
         dy = cMejor(2) - cy; % +Y apunta hacia abajo en imagen
         distPx = hypot(dx, dy);
 
-        % Vector unitario radial y corrección tangencial de 0.5 cm
+        % Vector unitario radial y corrección tangencial
         ux = dx / distPx;
         uy = dy / distPx;
 
