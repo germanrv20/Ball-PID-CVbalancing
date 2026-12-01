@@ -4,12 +4,22 @@ clc, clear, close all;
 x_referencia = 0.0;   % Inicialmente el objetivo es el centro de la placa
 y_referencia = 0.0;   
 
+radioMaxClick_mm = 60;  % Radio máximo que deja hacer click 
+
+% Variables para trayectoria circular
+modo_circular = false;   % Variable para seguir trayectoria circular
+T = 6.5;    % Periodo (vuelta completa)
+w = 2*pi/T; % Frecuencia angular
+t_inicio = 0;
+fase_inicio = 0;
+radio_circular = 0;  % Se define el radio de la circunferencia en función del click
+
 listaCamaras = webcamlist;
 fprintf('Camaras disponibles:\n\n');
 for k = 1:length(listaCamaras)
     fprintf('%d -> %s\n', k, listaCamaras{k});
 end
-indiceCamara = 2;
+indiceCamara = 1;
 cam = webcam(indiceCamara);
 if any(strcmp(cam.AvailableResolutions, '640x480'))
     cam.Resolution = '640x480';
@@ -18,7 +28,7 @@ fprintf('\nCamara seleccionada: %s | Resolucion: %s\n', listaCamaras{indiceCamar
 
 %% 1. Conexión con Arduino y posición inicial
 if ~exist('puerto', 'var') || ~isvalid(puerto)
-    puerto = serialport("COM3", 115200);
+    puerto = serialport("COM16", 115200);
     configureTerminator(puerto, "LF");
     pause(2);
 end
@@ -59,7 +69,7 @@ if exist('dlqr', 'file')
 else
     P = Q_lqi;
     for i = 1:600
-        P = Q_lqi + Ad_aug'*P*Ad_aug - (Ad_aug'*P*Bd_aug)/(R_lqi + Bd_aug'*P*Bd_aug)*(Bd_aug'*P*Ad_aug);
+        P = Q_lqi + Ad_aug'P*Ad_aug - (Ad_aug'*P*Bd_aug)/(R_lqi + Bd_aug'*P*Bd_aug)(Bd_aug'*P*Ad_aug);
     end
     K = (R_lqi + Bd_aug'*P*Bd_aug) \ (Bd_aug'*P*Ad_aug);
     
@@ -76,19 +86,20 @@ fig = figure('Name', 'Control LQI Predictivo + Ejes Base (Iriun 30 FPS)', 'Numbe
     'CloseRequestFcn', @(src, ~) setappdata(src, 'cerrar', true));
 setappdata(fig, 'cerrar', false);
 
-% Para seleccionar el punto de equilibrio durante la ejecución y también
-% detectar la barra espaciadora
+% Para seleccionar el punto de equilibrio durante la ejecución,
+% detectar la barra espaciadora y detectar la tecla C
 setappdata(fig, 'HacerClick', []);
 setappdata(fig, 'Centro', false);
+setappdata(fig, 'TeclaC', false);
 set(fig, 'WindowButtonDownFcn', @(src, ~) setappdata(src, 'HacerClick', get(gca, 'CurrentPoint')));
-set(fig, 'KeyPressFcn', @(src, evt) setappdata(src, 'Centro', strcmp(evt.Key, 'space')));
+set(fig, 'KeyPressFcn', @(src, evt) tecla_pulsada(src,evt));
 
 hImg = imshow(img); hold on;
-M
+
 % Se muestra el texto para informar sobre hacer click o presionar ESPACIO 
 [altoImg, anchoImg, ~] = size(img);
 text(anchoImg / 2, altoImg - 18, ...
-    'CLICK: equilibrar en objetivo  |  ESPACIO: estabilizar en el centro', ...
+    'CLICK: equilibrar en objetivo | ESPACIO: equilibar en centro | C: Trayectoria circular', ...
     'Color', 'w', 'BackgroundColor', [0 0 0 0.7], ...
     'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', ...
     'FontSize', 9, 'FontWeight', 'bold', 'Margin', 4);
@@ -130,10 +141,12 @@ tUltimaBola = tAnt;
 %% 4. Bucle de control LQI Predictivo
 while isgraphics(fig) && ~getappdata(fig, 'cerrar')
     img = snapshot(cam);
+    tAhora = toc;
     [centroBola_x, centroBola_y, centro_x, centro_y, radioBase, mmPorPixel, baseDetectada, bolaDetectada] = detectarBolas(img);
     
     % Se vuelve al centro si se presiona el Espacio
     if getappdata(fig, 'Centro')
+        modo_circular = false;
         x_referencia = 0.0;
         y_referencia = 0.0;
         intX = 0;
@@ -141,23 +154,65 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
         errX_ant = NaN;
         setappdata(fig, 'Centro', false);
     end
+
+    if getappdata(fig, 'TeclaC')
+        if ~modo_circular
+            radio = min(hypot(x_referencia, y_referencia), radioMaxClick_mm);
+            if radio > 2.0
+                radio_circular = radio;
+                fase_inicio = atan2(y_referencia, x_referencia);
+                t_inicio= tAhora;
+                modo_circular = true;
+            end
+        else
+            modo_circular = false;
+        end
+        setappdata(fig, 'TeclaC', false);
+    end
+
+    if modo_circular
+        fase = w*(tAhora-t_inicio)+fase_inicio;
+        x_referencia = radio_circular*cos(fase);
+        y_referencia = radio_circular*sin(fase);
+    end
     
+    radioBase_mm = radioBase*10;
     click_punto = getappdata(fig, 'HacerClick');
+    
     if ~isempty(click_punto) && baseDetectada && mmPorPixel > 0
         xClick_mm = (click_punto(1, 1) - centro_x) * mmPorPixel;
         yClick_mm = (centro_y - click_punto(1, 2)) * mmPorPixel;
-        if hypot(xClick_mm, yClick_mm) <= 60.0
-            x_referencia = xClick_mm;
-            y_referencia = yClick_mm;
-            intX = 0;
-            intY = 0;
-            errX_ant = NaN;    
+        
+        % Cálculo de la hipotenusa
+        hipo = hypot(xClick_mm, yClick_mm);
+        if hipo <= radioBase_mm
+            modo_circular = false;
+            if hipo <= radioMaxClick_mm
+                x_referencia = xClick_mm;
+                y_referencia = yClick_mm;
+                intX = 0;
+                intY = 0;
+                errX_ant = NaN;
+            else
+                % Si el click está entre el radio máximo de click y
+                % el radio de la plataforma, se coge el punto más
+                % cercano al radio máximo
+                escala_radioMax = radioMaxClick_mm/hipo;
+                xClick_mm = xClick_mm*escala_radioMax;
+                yClick_mm = yClick_mm*escala_radioMax;
+                x_referencia = xClick_mm;
+                y_referencia = yClick_mm;
+                intX = 0;
+                intY = 0;
+                errX_ant = NaN;
+            end
         end
+        
+
         setappdata(fig, 'HacerClick', []);
     end
 
     contadorVis = contadorVis + 1;
-    tAhora = toc;
     
     % Calcular ángulo de giro siempre que haya base
     if baseDetectada
@@ -236,6 +291,9 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
             betaHistY = zeros(nPred, 1);
             tAnt = tAhora;
         end
+              % Registrar muestra sin detección (Detectada = 0)
+        registroControlPD('guardar', [tAhora, NaN, NaN, NaN, NaN, NaN, betaX, betaY, 0, 0, NaN, NaN, 0]);
+
         if isgraphics(fig) && mod(contadorVis, 3) == 0
             set(hBola, 'XData', NaN, 'YData', NaN);
             title(sprintf('Giro: %.1f° (Marcador: %d) | Esperando bola...', angulo, marcadorOk));
@@ -330,7 +388,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
             kv_eff = K(2);
         end
         
-        if distPred < 3.5 && velPred < 7.0
+        if ~modo_circular && distPred < 3.5 && velPred < 7.0
             betaX_w = K(3) * intX;
             betaY_w = K(3) * intY;
         else
@@ -348,7 +406,8 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
         betaX = max(min(betaX_rot, betaMax), -betaMax);
         betaY = max(min(-betaY_rot, betaMax), -betaMax);
         
-        registroControlPD('guardar', [tAhora, errX, errY, hypot(errX, errY), xEst(2), yEst(2), betaX, betaY]);
+  
+        registroControlPD('guardar', [tAhora, errX, errY, hypot(errX, errY), xEst(2), yEst(2), betaX, betaY, x_referencia, y_referencia, -errX, -errY, 1]);
         moverPlataforma(betaX, betaY, puerto);
     end
     
@@ -368,4 +427,13 @@ if ~isempty(archivoCSV)
 end
 if isgraphics(fig)
     delete(fig);
+end
+
+
+function tecla_pulsada(src, evt)
+    if strcmpi(evt.Key, 'space')
+        setappdata(src, 'Centro', true);
+    elseif strcmpi(evt.Key, 'c')
+        setappdata(src, 'TeclaC', true);
+    end
 end
