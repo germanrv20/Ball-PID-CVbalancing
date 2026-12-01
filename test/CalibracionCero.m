@@ -1,5 +1,11 @@
 %% CalibracionCero
 
+if ~exist('puerto', 'var') || ~isvalid(puerto)
+    puerto = serialport("COM3", 115200);
+    configureTerminator(puerto, "LF");
+    pause(2);
+end
+
 % Calibración interactiva del punto de reposo (0,0)
 offsetX = 0.0;
 offsetY = 0.0;
