@@ -1,10 +1,15 @@
-clc;
+clc, clear, close all;
+
+% OBJETIVO PRINCIPAL (mm con respecto al centro)
+x_referencia = 0.0;   % Inicialmente el objetivo es el centro de la placa
+y_referencia = 0.0;   
+
 listaCamaras = webcamlist;
 fprintf('Camaras disponibles:\n\n');
 for k = 1:length(listaCamaras)
     fprintf('%d -> %s\n', k, listaCamaras{k});
 end
-indiceCamara = 1;
+indiceCamara = 2;
 cam = webcam(indiceCamara);
 if any(strcmp(cam.AvailableResolutions, '640x480'))
     cam.Resolution = '640x480';
@@ -13,7 +18,7 @@ fprintf('\nCamara seleccionada: %s | Resolucion: %s\n', listaCamaras{indiceCamar
 
 %% 1. Conexión con Arduino y posición inicial
 if ~exist('puerto', 'var') || ~isvalid(puerto)
-    puerto = serialport("COM16", 115200);
+    puerto = serialport("COM3", 115200);
     configureTerminator(puerto, "LF");
     pause(2);
 end
@@ -65,12 +70,28 @@ else
 end
 fprintf('Ganancias LQI activas -> K_pos = %.4f | K_vel = %.4f | K_int = %.4f\n', K(1), K(2), K(3));
 
-%% 3. Inicialización de gráficos (con ejes X naranja e Y verde de la base)
+%% 3. Inicialización de gráficos (con ejes X blanco e Y verde de la base)
 img = snapshot(cam);
 fig = figure('Name', 'Control LQI Predictivo + Ejes Base (Iriun 30 FPS)', 'NumberTitle', 'off', ...
     'CloseRequestFcn', @(src, ~) setappdata(src, 'cerrar', true));
 setappdata(fig, 'cerrar', false);
+
+% Para seleccionar el punto de equilibrio durante la ejecución y también
+% detectar la barra espaciadora
+setappdata(fig, 'HacerClick', []);
+setappdata(fig, 'Centro', false);
+set(fig, 'WindowButtonDownFcn', @(src, ~) setappdata(src, 'HacerClick', get(gca, 'CurrentPoint')));
+set(fig, 'KeyPressFcn', @(src, evt) setappdata(src, 'Centro', strcmp(evt.Key, 'space')));
+
 hImg = imshow(img); hold on;
+M
+% Se muestra el texto para informar sobre hacer click o presionar ESPACIO 
+[altoImg, anchoImg, ~] = size(img);
+text(anchoImg / 2, altoImg - 18, ...
+    'CLICK: equilibrar en objetivo  |  ESPACIO: estabilizar en el centro', ...
+    'Color', 'w', 'BackgroundColor', [0 0 0 0.7], ...
+    'HorizontalAlignment', 'center', 'VerticalAlignment', 'bottom', ...
+    'FontSize', 9, 'FontWeight', 'bold', 'Margin', 4);
 
 hCentroBase = plot(NaN, NaN, 'wo', 'MarkerFaceColor', 'w', 'MarkerSize', 5);
 hCircBase   = plot(NaN, NaN, 'b-', 'LineWidth', 1.2);
@@ -110,6 +131,31 @@ tUltimaBola = tAnt;
 while isgraphics(fig) && ~getappdata(fig, 'cerrar')
     img = snapshot(cam);
     [centroBola_x, centroBola_y, centro_x, centro_y, radioBase, mmPorPixel, baseDetectada, bolaDetectada] = detectarBolas(img);
+    
+    % Se vuelve al centro si se presiona el Espacio
+    if getappdata(fig, 'Centro')
+        x_referencia = 0.0;
+        y_referencia = 0.0;
+        intX = 0;
+        intY = 0;
+        errX_ant = NaN;
+        setappdata(fig, 'Centro', false);
+    end
+    
+    click_punto = getappdata(fig, 'HacerClick');
+    if ~isempty(click_punto) && baseDetectada && mmPorPixel > 0
+        xClick_mm = (click_punto(1, 1) - centro_x) * mmPorPixel;
+        yClick_mm = (centro_y - click_punto(1, 2)) * mmPorPixel;
+        if hypot(xClick_mm, yClick_mm) <= 60.0
+            x_referencia = xClick_mm;
+            y_referencia = yClick_mm;
+            intX = 0;
+            intY = 0;
+            errX_ant = NaN;    
+        end
+        setappdata(fig, 'HacerClick', []);
+    end
+
     contadorVis = contadorVis + 1;
     tAhora = toc;
     
@@ -128,7 +174,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
         marcadorOk = false;
     end
     
-    % Dibujar base, pelota y ejes detectados (+X naranja, +Y verde)
+    % Dibujar base, pelota y ejes detectados (+X blanco, +Y verde)
     if isgraphics(fig) && mod(contadorVis, 3) == 0
         set(hImg, 'CData', img);
         if baseDetectada
@@ -148,8 +194,8 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
             
             if mmPorPixel > 0
                 rMetaPx = 10.0 / mmPorPixel;
-                set(hCircMeta, 'XData', centro_x + rMetaPx * cos(thetaCirc), ...
-                               'YData', centro_y + rMetaPx * sin(thetaCirc));
+                set(hCircMeta, 'XData', centro_x + (x_referencia / mmPorPixel) + rMetaPx * cos(thetaCirc), ...
+                   'YData', centro_y - (y_referencia / mmPorPixel) + rMetaPx * sin(thetaCirc));
             end
         else
             set(hCentroBase, 'XData', NaN, 'YData', NaN);
@@ -201,8 +247,18 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
     tUltimaBola = tAhora;
     
     % Error en marco dextrógiro fijo de cámara (+X derecha, +Y arriba)
-    errX = (centroBola_x - centro_x) * mmPorPixel;
-    errY = (centro_y - centroBola_y) * mmPorPixel;
+    posX = (centroBola_x - centro_x) * mmPorPixel;
+    posY = (centro_y - centroBola_y) * mmPorPixel;
+        
+    errX = posX - x_referencia;
+    errY = posY - y_referencia;
+
+    % Al cambiar el objetivo Kalman puede fallar, por lo que para
+    % evitar un pico de cambio se establece Kalman como el error
+    if isnan(errX_ant) && kalmanIniciado
+        xEst(1) = errX;
+        yEst(1) = errY;
+    end
     
     esFrameNuevo = isnan(errX_ant) || (abs(errX - errX_ant) > 1e-6) || ...
                    (abs(errY - errY_ant) > 1e-6) || ((tAhora - tAnt) >= 0.032);
@@ -218,6 +274,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
         Qk_real = Q_kal_base * (dt / dt_nom);
         
         if ~kalmanIniciado
+            % Se actualizan los parámetros
             xEst = [errX; 0];
             yEst = [errY; 0];
             intX = 0;
@@ -228,6 +285,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
             betaHistY = zeros(nPred, 1);
             kalmanIniciado = true;
         else
+            % Estimación de los parámetros
             xPred   = Ad_real * xEst;
             Pk_x    = Ad_real * Pk_x * Ad_real' + Qk_real;
             K_kal_x = (Pk_x * C') / (C * Pk_x * C' + R_kal);
@@ -258,10 +316,10 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
         velPred  = hypot(xCtrl(2), yCtrl(2));
         
         % 2. Integrador activo entre 2.0 mm y 70.0 mm (absorbe el desnivel residual sin saltos)
-        if distPred > 2.0 && abs(xCtrl(1)) < 70.0 && abs(xCtrl(2)) < 90.0
+        if distPred > 2.0 && hypot(posX, posY) < 70.0 && abs(xCtrl(2)) < 90.0
             intX = max(min(intX + xCtrl(1) * dt, intMax), -intMax);
         end
-        if distPred > 2.0 && abs(yCtrl(1)) < 70.0 && abs(yCtrl(2)) < 90.0
+        if distPred > 2.0 && hypot(posX, posY) < 70.0 && abs(yCtrl(2)) < 90.0
             intY = max(min(intY + yCtrl(1) * dt, intMax), -intMax);
         end
         

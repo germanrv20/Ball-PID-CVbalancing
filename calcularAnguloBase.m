@@ -38,14 +38,14 @@ function anguloGiro = calcularAnguloBase(img, centro_x, centro_y, radioBase)
     V = hsv(:, :, 3);
 
     % Blanco: saturación muy baja y brillo alto (H es irrelevante en blanco)
-    bwBlanco = (S <= 0.22) & (V >= 0.72) & mascaraAnillo;
+    bwNaranja = (H >= 0.01 & H <= 0.11) & (S > 0.58) & (V > 0.45) & mascaraAnillo;
     bwVerde  = (H >= 0.20 & H <= 0.48) & (S > 0.25) & (V > 0.18) & mascaraAnillo;
 
-    bwBlanco = bwareaopen(bwBlanco, 35);
+    bwNaranja = bwareaopen(bwNaranja, 35);
     bwVerde  = bwareaopen(bwVerde,  35);
 
     % 4. CALCULAR ÁNGULO DE CADA MARCADOR CON DESFASE
-    angBlanco = obtenerAnguloMarcador(bwBlanco, cxRoi, cyRoi, radioPegatinaCm, pxPorCm, -desfasePx);
+    angBlanco = obtenerAnguloMarcador(bwNaranja, cxRoi, cyRoi, radioPegatinaCm, pxPorCm, -desfasePx);
     angVerde  = obtenerAnguloMarcador(bwVerde,  cxRoi, cyRoi, radioPegatinaCm, pxPorCm, -desfasePx);
 
     % 5. SELECCIÓN Y RESPALDO (BLANCO = EJE X, VERDE = EJE Y)
