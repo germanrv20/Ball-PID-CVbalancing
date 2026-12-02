@@ -1,5 +1,5 @@
 clc, clear, close all;
-
+addpath('registros');
 % OBJETIVO PRINCIPAL (mm con respecto al centro)
 x_referencia = 0.0;   % Inicialmente el objetivo es el centro de la placa
 y_referencia = 0.0;   
@@ -21,7 +21,7 @@ for k = 1:length(listaCamaras)
     fprintf('%d -> %s\n', k, listaCamaras{k});
 end
 
-indiceCamara = 2;
+indiceCamara = 3;
 
 cam = webcam(indiceCamara);
 if any(strcmp(cam.AvailableResolutions, '640x480'))
@@ -31,7 +31,7 @@ fprintf('\nCamara seleccionada: %s | Resolucion: %s\n', listaCamaras{indiceCamar
 
 %% 1. Conexión con Arduino y posición inicial
 if ~exist('puerto', 'var') || ~isvalid(puerto)
-    puerto = serialport("COM16", 115200);
+    puerto = serialport("COM3", 115200);
     configureTerminator(puerto, "LF");
     pause(2);
 end

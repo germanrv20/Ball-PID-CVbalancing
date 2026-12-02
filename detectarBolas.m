@@ -10,7 +10,7 @@ cfg.plateH    = [0.55 0.75];
 cfg.plateSmin = 0.62;
 cfg.plateVmin = 0.15;
 
-cfg.areaMinRelativa = 0.0080;
+cfg.areaMinRelativa = 0.0040;
 cfg.areaMaxRelativa = 0.0650;
 cfg.circularidadMin = 0.70;
 cfg.radioUtilRel    = 0.84;
