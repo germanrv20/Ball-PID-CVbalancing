@@ -10,8 +10,8 @@ radioMaxClick_mm = 60;  % Radio máximo que deja hacer click
 modo_circular = false;   % Variable para seguir trayectoria circular
 T = 6.5;    % Periodo (vuelta completa)
 w = 2*pi/T; % Frecuencia angular
-t_inicio = 0;
-fase_inicio = 0;
+t_inicial = 0;
+angulo_circular_inicial = 0;
 radio_circular = 0;  % Se define el radio de la circunferencia en función del click
 
 listaCamaras = webcamlist;
@@ -96,7 +96,7 @@ set(fig, 'KeyPressFcn', @(src, evt) tecla_pulsada(src,evt));
 
 hImg = imshow(img); hold on;
 
-% Se muestra el texto para informar sobre hacer click o presionar ESPACIO 
+% Se muestra el texto para informar sobre hacer click, presionar ESPACIO o seguir trayectoria circular 
 [altoImg, anchoImg, ~] = size(img);
 text(anchoImg / 2, altoImg - 18, ...
     'CLICK: equilibrar en objetivo | ESPACIO: equilibar en centro | C: Trayectoria circular', ...
@@ -144,7 +144,8 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
     tAhora = toc;
     [centroBola_x, centroBola_y, centro_x, centro_y, radioBase, mmPorPixel, baseDetectada, bolaDetectada] = detectarBolas(img);
     
-    % Se vuelve al centro si se presiona el Espacio
+    % Se vuelve al centro si se presiona el Espacio y se detiene el mov
+    % circular
     if getappdata(fig, 'Centro')
         modo_circular = false;
         x_referencia = 0.0;
@@ -157,11 +158,13 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
 
     if getappdata(fig, 'TeclaC')
         if ~modo_circular
-            radio = min(hypot(x_referencia, y_referencia), radioMaxClick_mm);
-            if radio > 2.0
+            % Se calcula el radio del punto actual
+            radio =min(hypot(x_referencia, y_referencia), radioMaxClick_mm);
+            if radio > 2.0   % Para que el círculo no sea muy pequeño y de problemas
                 radio_circular = radio;
-                fase_inicio = atan2(y_referencia, x_referencia);
-                t_inicio= tAhora;
+                % Se calcula el ángulo del punto actual
+                angulo_circular_inicial = atan2(y_referencia, x_referencia);
+                t_inicial= tAhora;
                 modo_circular = true;
             end
         else
@@ -171,12 +174,15 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
     end
 
     if modo_circular
-        fase = w*(tAhora-t_inicio)+fase_inicio;
-        x_referencia = radio_circular*cos(fase);
-        y_referencia = radio_circular*sin(fase);
+        % Coordenadas polares, se aumenta el ángulo con respecto al tiempo
+        angulo_circular = w*(tAhora-t_inicial)+angulo_circular_inicial;
+        % Conversión de polares a cartesianas
+        x_referencia = radio_circular*cos(angulo_circular);
+        y_referencia = radio_circular*sin(angulo_circular);
     end
     
     radioBase_mm = radioBase*10;
+    % Se obtiene dónde ha hecho click
     click_punto = getappdata(fig, 'HacerClick');
     
     if ~isempty(click_punto) && baseDetectada && mmPorPixel > 0
@@ -188,6 +194,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
         if hipo <= radioBase_mm
             modo_circular = false;
             if hipo <= radioMaxClick_mm
+                % Se establece como referencia el click que se hace
                 x_referencia = xClick_mm;
                 y_referencia = yClick_mm;
                 intX = 0;
