@@ -19,7 +19,7 @@ fprintf('Camaras disponibles:\n\n');
 for k = 1:length(listaCamaras)
     fprintf('%d -> %s\n', k, listaCamaras{k});
 end
-indiceCamara = 1;
+indiceCamara = 2;
 cam = webcam(indiceCamara);
 if any(strcmp(cam.AvailableResolutions, '640x480'))
     cam.Resolution = '640x480';
@@ -28,7 +28,7 @@ fprintf('\nCamara seleccionada: %s | Resolucion: %s\n', listaCamaras{indiceCamar
 
 %% 1. Conexión con Arduino y posición inicial
 if ~exist('puerto', 'var') || ~isvalid(puerto)
-    puerto = serialport("COM16", 115200);
+    puerto = serialport("COM3", 115200);
     configureTerminator(puerto, "LF");
     pause(2);
 end
