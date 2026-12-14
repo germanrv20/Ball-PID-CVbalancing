@@ -26,7 +26,7 @@ if any(strcmp(cam.AvailableResolutions, '640x480'))
 end
 fprintf('\nCamara seleccionada: %s | Resolucion: %s\n', listaCamaras{indiceCamara}, cam.Resolution);
 
-%% 1. Conexión con Arduino y posición inicial
+%% Conexión con Arduino y posición inicial
 if ~exist('puerto', 'var') || ~isvalid(puerto)
     puerto = serialport("COM3", 115200);
     configureTerminator(puerto, "LF");
@@ -34,7 +34,7 @@ if ~exist('puerto', 'var') || ~isvalid(puerto)
 end
 moverPlataforma(0, 0, puerto);
 
-%% 2. Parámetros del controlador LQI + Predictor de Retardo + Kalman
+%%  Parámetros del controlador LQI + Predictor de Retardo + Kalman
 betaMax = 7.5;    % Límite exclusivo del controlador (±7.5°)
 dt_nom  = 0.0334; % Periodo medio real Iriun 640x480 (30.0 FPS)
 
@@ -80,7 +80,7 @@ else
 end
 fprintf('Ganancias LQI activas -> K_pos = %.4f | K_vel = %.4f | K_int = %.4f\n', K(1), K(2), K(3));
 
-%% 3. Inicialización de gráficos (con ejes X blanco e Y verde de la base)
+%% Inicialización de gráficos
 img = snapshot(cam);
 fig = figure('Name', 'Control LQI Predictivo + Ejes Base (Iriun 30 FPS)', 'NumberTitle', 'off', ...
     'CloseRequestFcn', @(src, ~) setappdata(src, 'cerrar', true));
@@ -138,7 +138,7 @@ tic;
 tAnt = toc;
 tUltimaBola = tAnt;
 
-%% 4. Bucle de control LQI Predictivo
+%%  Bucle de control LQI Predictivo
 while isgraphics(fig) && ~getappdata(fig, 'cerrar')
     img = snapshot(cam);
     tAhora = toc;
@@ -367,7 +367,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
         errX_ant = errX;
         errY_ant = errY;
         
-        % 1. Predictor de estado adelantado con paso nominal fijo (evita picos si dt sube)
+        %  Predictor de estado adelantado con paso nominal fijo (evita picos si dt sube)
         xCtrl = xEst;
         yCtrl = yEst;
         betaEqX = K(3) * intX;
@@ -380,7 +380,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
         distPred = hypot(xCtrl(1), yCtrl(1));
         velPred  = hypot(xCtrl(2), yCtrl(2));
         
-        % 2. Integrador activo entre 2.0 mm y 70.0 mm (absorbe el desnivel residual sin saltos)
+        %  Integrador activo entre 2.0 mm y 70.0 mm (absorbe el desnivel residual sin saltos)
         if distPred > 2.0 && hypot(posX, posY) < 70.0 && abs(xCtrl(2)) < 90.0
             intX = max(min(intX + xCtrl(1) * dt, intMax), -intMax);
         end
@@ -388,7 +388,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
             intY = max(min(intY + yCtrl(1) * dt, intMax), -intMax);
         end
         
-        % 3. Freno de captura suave + Zona de reposo sin escalones bruscos
+        %  Freno de captura suave + Zona de reposo sin escalones bruscos
         if distPred < 15.0
             kv_eff = K(2) * 1.45;
         else
@@ -408,7 +408,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
         betaHistX = [betaHistX(2:end); betaX_w];
         betaHistY = [betaHistY(2:end); betaY_w];
         
-        % 4. Rotar mando dextrógiro y adaptar sentido físico del servo Y (-betaY_rot)
+        %  Rotar mando dextrógiro y adaptar sentido físico del servo Y (-betaY_rot)
         [betaX_rot, betaY_rot] = rotarError(betaX_w, betaY_w, angulo);
         betaX = max(min(betaX_rot, betaMax), -betaMax);
         betaY = max(min(-betaY_rot, betaMax), -betaMax);
@@ -426,7 +426,7 @@ while isgraphics(fig) && ~getappdata(fig, 'cerrar')
     end
 end
 
-%% 5. Posición segura, exportación del CSV y cierre limpio
+%%  Posición segura, exportación del CSV y cierre limpio
 moverPlataforma(0, 0, puerto);
 archivoCSV = registroControlPD('finalizar');
 if ~isempty(archivoCSV)
