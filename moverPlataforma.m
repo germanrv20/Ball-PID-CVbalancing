@@ -1,34 +1,24 @@
 function moverPlataforma(betaX,betaY,puerto)
 
-%% =====================================================
-%% LIMITE DE SEGURIDAD
-%% =====================================================
-
+% Limite de inclinacion 
 betaMaxIK = 15;
 
-%% =====================================================
-%% APLICAR NUEVO PUNTO DE REPOSO
-%% =====================================================
 
+%% Aplicar reposo
 [betaX_IK,betaY_IK] = aplicarReposo(betaX,betaY);
 
-% El limite se comprueba sobre la inclinacion fisica que recibira la IK
 if abs(betaX_IK) > betaMaxIK || abs(betaY_IK) > betaMaxIK
     error(['Pendiente fuera del rango seguro. ' ...
            'Tras aplicar el reposo, la IK recibiria (%.2f, %.2f) grados'], ...
            betaX_IK,betaY_IK);
 end
 
-%% =====================================================
-%% CINEMATICA INVERSA
-%% =====================================================
 
+%% Cinematica inversa
 [q1,q2] = cinematicaInversa(betaX_IK,betaY_IK);
 
-%% =====================================================
-%% MOSTRAR RESULTADOS
-%% =====================================================
 
+%%  Resultados
 % fprintf('\nPendiente solicitada respecto al reposo:\n');
 % fprintf('betaX = %.2f grados\n',betaX);
 % fprintf('betaY = %.2f grados\n',betaY);
@@ -40,9 +30,6 @@ end
 % fprintf('Servo 1 / D9  = %.3f grados\n',q1);
 % fprintf('Servo 2 / D10 = %.3f grados\n',q2);
 
-%% =====================================================
-%% ENVIAR AMBOS SERVOS
-%% =====================================================
 
 enviarServos(puerto,q1,q2);
 

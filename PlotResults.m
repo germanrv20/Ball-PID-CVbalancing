@@ -1,9 +1,6 @@
-%% =========================================================
-%% ANALISIS DEL CONTROLADOR PD - EJES X/Y Y GENERALES
-%% =========================================================
 clear; clc; close all;
 
-%% 1. SELECCIONAR Y LEER EL ARCHIVO CSV
+%% SELECCIONAR Y LEER EL ARCHIVO CSV
 carpetaRegistros = 'registros';
 if ~exist(carpetaRegistros, 'dir')
     carpetaRegistros = pwd;
@@ -20,7 +17,7 @@ opts = detectImportOptions(fullfile(ruta, archivo));
 datos = readtable(fullfile(ruta, archivo), opts);
 columnas = datos.Properties.VariableNames;
 
-%% 2. PROCESAMIENTO DEL TIEMPO, dt Y FPS
+%% PROCESAMIENTO DEL TIEMPO, dt Y FPS
 tRaw = datos.Tiempo_s - datos.Tiempo_s(1);
 if max(tRaw) > 1e4
     t = tRaw * 1e-6;
@@ -28,7 +25,7 @@ else
     t = tRaw;
 end
 
-% Paso de tiempo entre muestras (dt) y FPS instantaneos
+% Paso de tiempo 
 if ismember('dt_s', columnas)
     dt = datos.dt_s;
 else
@@ -40,7 +37,7 @@ dtValid = dt;
 dtValid(dtValid <= 0) = NaN;
 fps = 1 ./ dtValid;
 
-%% 3. EXTRACCION DE VARIABLES EXISTENTES (POSICION, VELOCIDAD, SERVOS)
+%% EXTRACCION DE VARIABLES 
 posX  = datos.X_mm;
 posY  = datos.Y_mm;
 velX  = datos.Vx_mm_s;
@@ -48,7 +45,7 @@ velY  = datos.Vy_mm_s;
 betaX = datos.BetaX_deg;
 betaY = datos.BetaY_deg;
 
-%% 4. EXTRACCION CONDICIONAL DE REFERENCIA, ERROR Y DETECCIONES
+%% EXTRACCION CONDICIONAL DE REFERENCIA, ERROR Y DETECCIONES
 % --- REFERENCIA ---
 if ismember('RefX_mm', columnas)
     refX = datos.RefX_mm;
@@ -102,18 +99,15 @@ elseif ismember('NoDeteccionesAcum', columnas)
     noDeteccion = [0; diff(datos.NoDeteccionesAcum) > 0];
     modoDeteccion = 'Incrementos en NoDeteccionesAcum (CSV)';
 else
-    % Inferencia automatica mientras no exista la columna:
-    % 1) Si X_mm o Y_mm son NaN, O
-    % 2) Si dt supera 2.5 veces la mediana (hueco temporal porque el bucle hizo 'continue')
     dtMediana = median(dt, 'omitnan');
     noDeteccion = double(isnan(posX) | isnan(posY) | (dt > 2.5 * dtMediana));
     modoDeteccion = 'Inferido (NaN o saltos de dt > 2.5x mediana)';
 end
 noDeteccionesAcum = cumsum(noDeteccion);
 
-%% =========================================================
-%% 5. GRAFICOS DEL EJE X
-%% =========================================================
+%
+%% GRAFICOS DEL EJE X
+
 figure('Name', 'Control Eje X', 'NumberTitle', 'off', 'WindowStyle', 'docked', 'Color', 'w');
 tiledlayout(4, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
 
@@ -148,9 +142,9 @@ title('EJE X — Comando a Servos (\beta_X)');
 
 linkaxes([axX1, axX2, axX3, axX4], 'x');
 
-%% =========================================================
-%% 6. GRAFICOS DEL EJE Y
-%% =========================================================
+
+%% GRAFICOS DeL EJE Y
+
 figure('Name', 'Control Eje Y', 'NumberTitle', 'off', 'WindowStyle', 'docked', 'Color', 'w');
 tiledlayout(4, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
 
@@ -185,13 +179,13 @@ title('EJE Y — Comando a Servos (\beta_Y)');
 
 linkaxes([axY1, axY2, axY3, axY4], 'x');
 
-%% =========================================================
-%% 7. GRAFICOS GENERALES (FPS, dt Y NO DETECCIONES)
-%% =========================================================
+%
+%% GRAFICOS GENERALES 
+
 figure('Name', 'Generales (FPS, dt, Deteccion)', 'NumberTitle', 'off', 'WindowStyle', 'docked', 'Color', 'w');
 tiledlayout(3, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
 
-% 7.1 FPS instantaneos y medios
+% FPS instantaneos y medios
 axG1 = nexttile;
 fpsMedio = mean(fps, 'omitnan');
 plot(t, fps, 'Color', [0.1 0.45 0.8], 'LineWidth', 1.2); hold on;
@@ -199,7 +193,7 @@ yline(fpsMedio, 'r--', sprintf('Media: %.1f FPS', fpsMedio), 'LineWidth', 1.3, '
 grid on; ylabel('FPS [Hz]');
 title('GENERALES — Frecuencia de Procesamiento (FPS)');
 
-% 7.2 Tiempo de muestreo (dt)
+% Tiempo de muestreo 
 axG2 = nexttile;
 dtMedioMs = mean(dt, 'omitnan') * 1000;
 plot(t, dt * 1000, 'k-', 'LineWidth', 1.2); hold on;
@@ -207,7 +201,7 @@ yline(dtMedioMs, 'r--', sprintf('Media: %.2f ms', dtMedioMs), 'LineWidth', 1.3, 
 grid on; ylabel('dt [ms]');
 title('GENERALES — Tiempo entre Muestras (dt)');
 
-% 7.3 No detecciones (eventos puntuales + contador acumulado)
+% No detecciones 
 axG3 = nexttile;
 yyaxis left
 stairs(t, noDeteccion, 'r-', 'LineWidth', 1.3);
@@ -225,7 +219,8 @@ title(sprintf('GENERALES — No Detecciones (Total: %d | %s)', sum(noDeteccion),
 
 linkaxes([axG1, axG2, axG3], 'x');
 
-%% FUNCION AUXILIAR LOCAL
+
+
 function out = ternario(cond, valTrue, valFalse)
     if cond, out = valTrue; else, out = valFalse; end
 end

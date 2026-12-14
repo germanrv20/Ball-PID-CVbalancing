@@ -1,10 +1,12 @@
+
+%% FUNCION PARA CALCULAR EL ÁNGULO DE GIRO DE LA BASE A PARTIR DE UNA IMAGEN
 function anguloGiro = calcularAnguloBase(img, centro_x, centro_y, radioBase)
     if isnan(centro_x) || isnan(centro_y) || isnan(radioBase) || radioBase <= 0
         anguloGiro = NaN;
         return;
     end
 
-    % Geometría física real (en cm)
+    % Geometria física real(cm)
     radioDiscoCm    = 7.5;  % Radio de la plataforma azul
     radioPegatinaCm = 8.0;  % Radio al centro de las pegatinas
     desfaseCm       = 0.0;  % Desfase tangencial respecto a los ejes reales (cm)
@@ -12,7 +14,7 @@ function anguloGiro = calcularAnguloBase(img, centro_x, centro_y, radioBase)
     pxPorCm   = radioBase / radioDiscoCm;
     desfasePx = desfaseCm * pxPorCm;
 
-    % 1. RECORTAR REGIÓN DE INTERÉS (ROI) ALREDEDOR DE LA BASE 
+    % ROI alrededor del centro de la base
     [alto, ancho, ~] = size(img);
     radioMaxPx = ceil(9.8 * pxPorCm);
 
@@ -25,30 +27,30 @@ function anguloGiro = calcularAnguloBase(img, centro_x, centro_y, radioBase)
     cxRoi = centro_x - xMin + 1;
     cyRoi = centro_y - yMin + 1;
 
-    % 2. MÁSCARA DE ANILLO EN EL ROI (6.5 cm a 9.5 cm)
+    %Mascara de anillo para filtrar la zona de las pegatinas
     [altoRoi, anchoRoi, ~] = size(roi);
     [X, Y] = meshgrid(1:anchoRoi, 1:altoRoi);
     distCm = hypot(X - cxRoi, Y - cyRoi) / pxPorCm;
     mascaraAnillo = (distCm >= 6.5) & (distCm <= 9.5);
 
-    % 3. SEGMENTACIÓN HSV DENTRO DEL ANILLO
+    % Segmnentación de colores en HSV
     hsv = rgb2hsv(im2single(roi));
     H = hsv(:, :, 1);
     S = hsv(:, :, 2);
     V = hsv(:, :, 3);
 
-    % Blanco: saturación muy baja y brillo alto (H es irrelevante en blanco)
+
     bwNaranja = (H >= 0.01 & H <= 0.11) & (S > 0.58) & (V > 0.45) & mascaraAnillo;
     bwVerde  = (H >= 0.20 & H <= 0.48) & (S > 0.25) & (V > 0.18) & mascaraAnillo;
 
     bwNaranja = bwareaopen(bwNaranja, 35);
     bwVerde  = bwareaopen(bwVerde,  35);
 
-    % 4. CALCULAR ÁNGULO DE CADA MARCADOR CON DESFASE
+    %  Calcular ángulo de giro a partir de los marcadores detectados
     angBlanco = obtenerAnguloMarcador(bwNaranja, cxRoi, cyRoi, radioPegatinaCm, pxPorCm, -desfasePx);
     angVerde  = obtenerAnguloMarcador(bwVerde,  cxRoi, cyRoi, radioPegatinaCm, pxPorCm, -desfasePx);
 
-    % 5. SELECCIÓN Y RESPALDO (BLANCO = EJE X, VERDE = EJE Y)
+    % SELECCIÓN (BLANCO = EJE X, VERDE = EJE Y)
     if ~isnan(angBlanco)
         anguloGiro = mod(angBlanco + 180, 360);
     elseif ~isnan(angVerde)
@@ -58,6 +60,8 @@ function anguloGiro = calcularAnguloBase(img, centro_x, centro_y, radioBase)
     end
 end
 
+
+%% FUNCION AUXILIAR LOCAL PARA OBTENER EL ÁNGULO DE UN MARCADOR
 function angulo = obtenerAnguloMarcador(bw, cx, cy, radioPegatinaCm, pxPorCm, desfasePx)
     angulo = NaN;
     stats = regionprops(bw, 'Area', 'Solidity', 'MajorAxisLength', 'MinorAxisLength', 'Centroid');

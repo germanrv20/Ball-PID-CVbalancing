@@ -1,11 +1,9 @@
 function [centroBola_x, centroBola_y, centroBase_x, centroBase_y, radioBase, mmPorPixel, ...
           baseDetectada, bolaDetectada] = detectarBolas(imagen)
 
-%% 1. PARAMETROS
+% Parametros 
 cfg.paso = 3;
 
-% El plato azul es muy saturado (S > 0.65); subir plateSmin evita cortar
-% el reflejo azulado sobre la mitad superior de la bola metalica
 cfg.plateH    = [0.55 0.75];
 cfg.plateSmin = 0.62;
 cfg.plateVmin = 0.15;
@@ -13,7 +11,7 @@ cfg.plateVmin = 0.15;
 cfg.areaMinRelativa = 0.0040;
 cfg.areaMaxRelativa = 0.0650;
 cfg.circularidadMin = 0.70;
-cfg.radioUtilRel    = 0.84;
+cfg.radioUtilRel    = 0.95;
 
 cfg.plot = false;
 
@@ -30,11 +28,11 @@ end
 
 radioPlataforma_mm = 75;
 
-%% 2. REDUCIR RESOLUCION
+%% Reducción de resolución para acelerar el procesamiento
 sub = im2single(imagen(1:cfg.paso:end, 1:cfg.paso:end, :));
 R_ch = sub(:,:,1);
 
-%% 3. SEGMENTACION HSV
+%% Segmentación de la plataforma azul en HSV
 hsv = rgb2hsv(sub);
 H = hsv(:,:,1);
 S = hsv(:,:,2);
@@ -43,7 +41,6 @@ V = hsv(:,:,3);
 azul = H >= cfg.plateH(1) & H <= cfg.plateH(2) & ...
        S >= cfg.plateSmin & V >= cfg.plateVmin;
 
-%% 4. INICIALIZAR SALIDAS
 centroBola_x = NaN;
 centroBola_y = NaN;
 centroBase_x = NaN;
@@ -55,7 +52,7 @@ baseDetectada = false;
 bolaDetectada = false;
 bolas = false(size(azul));
 
-%% 5. DETECTAR PLATAFORMA
+%% DDeteccion de la base azul 
 azulCerrado = imclose(azul, seC);
 base = bwareafilt(azulCerrado, 1);
 
@@ -72,10 +69,9 @@ if any(base(:))
     radioBase = (pl(1).EquivDiameter / 2) * cfg.paso;
     mmPorPixel = radioPlataforma_mm / radioBase;
 
-    %% 6. DETECTAR BOLA METALICA (INCLUYENDO SU BRILLO ESPECULAR)
+    % Detección de la bola (dentro del área de la base)
     roi = imerode(hull, seM);
 
-    % Todo lo que dentro del plato no sea azul saturado o tenga componente gris/blanca
     bolas = roi & (~azul | R_ch > 0.22);
 
     radioBaseReducido = radioBase / cfg.paso;
@@ -83,13 +79,13 @@ if any(base(:))
     areaMinima = cfg.areaMinRelativa * areaBase;
     areaMaxima = cfg.areaMaxRelativa * areaBase;
 
-    % Cerrar bordes y rellenar el brillo blanco interior de la esfera
+    % Cperaciones morfológicas 
     bolas = imclose(bolas, seB);
     bolas = imfill(bolas, 'holes');
     bolas = imopen(bolas, seO);
     bolas = bwareaopen(bolas, max(8, ceil(areaMinima)));
 
-    %% 7. SELECCIONAR UNA UNICA BOLA
+    %% Selección de la bola (solo una )
     stats = regionprops(bolas, 'Area', 'Centroid', 'Perimeter', 'BoundingBox');
 
     if ~isempty(stats)
@@ -156,7 +152,7 @@ if ~bolaDetectada
     end
 end
 
-%% 8. PLOT DE DEPURACION
+%% Depuracion
 persistent fig ax1 ax2 hImagen hMascara hBase hBola
 
 if cfg.plot
@@ -180,5 +176,6 @@ if cfg.plot
     set(hBola, 'XData', centroBola_x, 'YData', centroBola_y);
     drawnow limitrate;
 end
+
 
 end

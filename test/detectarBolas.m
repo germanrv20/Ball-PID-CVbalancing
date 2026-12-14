@@ -1,7 +1,7 @@
 function [centroBola_x, centroBola_y, centroBase_x, centroBase_y, radioBase, mmPorPixel, ...
           baseDetectada, bolaDetectada, infoBase] = detectarBolas(imagen)
 
-%% 1. PARAMETROS
+%% Parametros de configuracion
 
 cfg.paso = 3;
 
@@ -27,12 +27,12 @@ end
 radioPlataforma_mm = 75;
 
 
-%% 2. REDUCIR RESOLUCION
+%% Reducción de resolución para acelerar el procesamiento
 
 sub = imagen(1:cfg.paso:end, 1:cfg.paso:end, :);
 
 
-%% 3. SEGMENTACION HSV
+%% Segmentación de la plataforma azul en HSV
 
 hsv = rgb2hsv(im2single(sub));
 
@@ -42,7 +42,6 @@ azul = hsv(:,:,1) >= cfg.plateH(1) & ...
        hsv(:,:,3) >= cfg.plateVmin;
 
 
-%% 4. INICIALIZAR SALIDAS
 
 centroBola_x = NaN;
 centroBola_y = NaN;
@@ -67,19 +66,15 @@ infoBase.mmPorPixel       = NaN;
 bolas = false(size(azul));
 
 
-%% 5. DETECTAR PLATAFORMA
-
-% Cerrar pequenos huecos en la mascara azul
+%% Deteccion de la base azul
 azulCerrado = imclose(azul, seC);
 
-% Conservar la region azul de mayor area
 base = bwareafilt(azulCerrado, 1);
 
 if any(base(:))
 
     baseDetectada = true;
 
-    % Envolver la plataforma
     hull = bwconvhull(base);
 
     % Obtener centro, diametro y geometria de elipse en una sola llamada
@@ -96,7 +91,6 @@ if any(base(:))
     semiejeMayor = (pl(1).MajorAxisLength / 2) * cfg.paso;
     semiejeMenor = (pl(1).MinorAxisLength / 2) * cfg.paso;
 
-    % Usar el semieje mayor mantiene el radio real (75 mm) incluso si la base se inclina
     radioBase = semiejeMayor;
 
     % Conversion de pixeles a milimetros
@@ -113,12 +107,12 @@ if any(base(:))
     infoBase.mmPorPixel       = mmPorPixel;
 
 
-    %% 6. DETECTAR BOLA
+    %% Deteccion de la bola: interior de la plataforma que no es azul
 
-    % Crear region interior de la plataforma
+
     roi = imerode(hull, seM);
 
-    % Bola = interior de la plataforma que no es azul
+  
     bolas = roi & ~azul;
 
     % Area minima de una posible bola
@@ -128,36 +122,30 @@ if any(base(:))
 
     areaMinima = cfg.areaMinRelativa * areaBase;
 
-    % Eliminar pequenos objetos y ruido
-    bolas = imopen(bolas, seO);
 
+    bolas = imopen(bolas, seO);
     bolas = bwareaopen(bolas, ceil(areaMinima));
 
 
-    %% 7. SELECCIONAR UNA UNICA BOLA
+    %% Selección de la bola (solo una)
 
     stats = regionprops(bolas, ...
         'Area', 'Centroid', 'Perimeter', 'BoundingBox');
 
     if ~isempty(stats)
 
-        % Obtener propiedades
+        %  propiedades
         areas = [stats.Area];
         perimetros = [stats.Perimeter];
 
         ancho = arrayfun(@(s) s.BoundingBox(3), stats);
         alto  = arrayfun(@(s) s.BoundingBox(4), stats);
 
-        % Calcular circularidad
+
         circularidad = 4*pi*areas ./ (perimetros.^2);
-
-        % Calcular relacion ancho/alto
         relacion = min(ancho, alto) ./ max(ancho, alto);
-
-        % Calcular extension
         extension = areas ./ (ancho .* alto);
 
-        % Comprobar condiciones
         validas = areas >= areaMinima & ...
                   circularidad >= 0.80 & ...
                   relacion >= 0.85 & ...

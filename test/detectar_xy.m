@@ -1,28 +1,25 @@
 
-% 2. Aislar SOLO el color rojo (evitando que el fondo blanco interfiera)
+% Aislar SOLO el color rojo 
 % Extraemos los 3 canales
 R = img(:, :, 1);
 G = img(:, :, 2);
 B = img(:, :, 3);
 
-% Restamos el promedio de Verde y Azul al canal Rojo.
-% El blanco tiene R, G y B altos, por lo que se volverá 0 (negro).
-% El marcador rojo tiene R alto y G/B bajos, por lo que resaltará en blanco.
+
 soloRojo = R - max(G, B); 
 
-% 3. Binarización con umbral manual o Otsu
-% Como soloRojo tiene valores entre 0 y 255, un umbral de 50-80 suele aislar bien el rojo
+%  Binarización con umbral 
 bw = soloRojo > 60; 
 
-% Limpiamos ruido diminuto (bajamos de 500 a 50 porque tu marca roja es pequeña)
+% Limpiamos ruid
 bw = bwareaopen(bw, 50); 
 bw = imfill(bw, 'holes');
 
-% 4. Analizar las regiones detectadas
+% Analizar las regiones detectadas
 % Añadimos 'Solidity' y 'MajorAxisLength'/'MinorAxisLength' para descartar los cables largos
 stats = regionprops(bw, 'Area', 'BoundingBox', 'Extent', 'Solidity', 'MajorAxisLength', 'MinorAxisLength', 'Centroid');
 
-% 5. Mostrar resultados
+% resultados
 figure;
 subplot(1, 2, 1);
 imshow(bw);
@@ -39,7 +36,6 @@ for k = 1:length(stats)
     % Calculamos la proporción largo/ancho para ignorar los cables finos y alargados
     relacionAspecto = stats(k).MajorAxisLength / stats(k).MinorAxisLength;
     
-    % Un rectángulo compacto tiene buena solidez (> 0.8) y no es excesivamente alargado como un cable (< 4)
     if stats(k).Solidity > 0.80 && relacionAspecto < 4
         rectangulosEncontrados = rectangulosEncontrados + 1;
         

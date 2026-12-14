@@ -1,11 +1,9 @@
 %% SIMULACIÓN 2D BALL-ON-PLATE: CONTROLADOR LQI (LQR + INTEGRAL) + KALMAN
-% Simula exactamente el controlador real con acción integral, anti-windup,
-% retardo de cámara, fricción y saturación a ±7.5°.
-% Mantiene el círculo objetivo de 1 cm (10 mm) visualizado en el centro.
+
 
 clear; clc; close all;
 
-%% 1. PARÁMETROS GENERALES Y ESCENARIO
+%% Parámetros de simulación
 tTotal_s       = 32.0;
 animarEnVivo   = true;
 x0_mm          = -18.5;
@@ -17,7 +15,7 @@ tEmpujon_s     = 16.0;
 dvxEmpujon     = 75.0;
 dvyEmpujon     = 55.0;
 
-%% 2. PARÁMETROS FÍSICOS DE LA MAQUETA Y CONTROLADOR LQI
+%% Propiedades físicas y de control
 rBase_mm            = 75.0;   % Radio útil del plato (mm)
 rObjetivo_mm        = 10.0;   % Círculo objetivo < 1 cm (10 mm)
 ku                  = 150.0;  % Ganancia física
@@ -96,7 +94,7 @@ hist_vel  = zeros(N, 1);
 
 rng(42);
 
-%% 4. VENTANA GRÁFICA
+%% Grafica de simulación
 fig = figure('Name', 'Simulación Control LQI + Kalman - Ball on Plate', 'Position', [100, 80, 1200, 720], 'Color', 'w');
 theta = linspace(0, 2*pi, 200);
 
@@ -133,7 +131,7 @@ xlabel('Tiempo (s)'); ylabel('Ángulo (°)');
 title('Mando de Inclinación (BetaX, BetaY)');
 legend('BetaX', 'BetaY', 'Location', 'northeast');
 
-%% 5. BUCLE PRINCIPAL DE SIMULACIÓN
+%%  Bucle principal de simulación
 for k = 1:N
     tAhora = (k - 1) * dt_fis;
     
@@ -236,6 +234,6 @@ for k = 1:N
     end
 end
 
-fprintf('\n--- SIMULACIÓN LQI FINALIZADA ---\n');
+fprintf('\n--- SIMULACIOn LQI FINALIZADA ---\n');
 fprintf('Distancia final al centro: %.2f mm\n', hist_dist(end));
 fprintf('Tiempo total dentro del círculo de 1 cm (< 10 mm): %.1f %%\n', mean(hist_dist < rObjetivo_mm) * 100);

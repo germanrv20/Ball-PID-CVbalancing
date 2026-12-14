@@ -2,12 +2,10 @@ clc; close all;
 
 paramsCalibracion = cameraParams;
 
-% =========================================================================
-% 1. CONFIGURACIÓN DE POSTURAS EN TODOS LOS EJES Y ZONA MUERTA EXTERNA
-% =========================================================================
+% Configuracion
 zonaMuertaDeg = 1.5; % Filtra ruido residual en reposo
 
-% 8 posturas: Reposo, +X, -X, +Y, -Y y diagonales combinadas (seguro < betaMaxIK = 10)
+% posturas: Reposo, +X, -X, +Y, -Y y diagonales combinadas 
 posturasPrueba = [
      0,  0;   % Foto 1: Reposo (tara inicial 2D)
      5,  0;   % Foto 2: Eje +X
@@ -20,9 +18,7 @@ posturasPrueba = [
 ];
 numFotos = size(posturasPrueba, 1);
 
-% =========================================================================
-% 2. CONEXIÓN CON ARDUINO Y POSICIÓN INICIAL
-% =========================================================================
+% Conexión con el puerto serie del Arduino 
 if ~exist('puerto', 'var') || ~isvalid(puerto)
     puerto = serialport("COM16", 115200);
     configureTerminator(puerto, "LF");
@@ -30,9 +26,7 @@ if ~exist('puerto', 'var') || ~isvalid(puerto)
 end
 moverPlataforma(0, 0, puerto);
 
-% =========================================================================
-% 3. INICIALIZACIÓN DE LA CÁMARA EN 1280x720 (OBLIGATORIO PARA undistortImage)
-% =========================================================================
+% Inicialización de la cámara
 listaCamaras = webcamlist;
 fprintf('Cámaras disponibles:\n');
 for k = 1:length(listaCamaras)
@@ -67,9 +61,7 @@ hold(axLive, 'off');
 setappdata(figLive, 'capturar', false);
 set(figLive, 'KeyPressFcn', @(src, ~) setappdata(src, 'capturar', true));
 
-% =========================================================================
-% 4. BUCLE DE MOVIMIENTO EN TODOS LOS EJES + ESPERA DE BOTÓN PARA CAPTURAR
-% =========================================================================
+% Bucle de captura de fotos
 imgs           = cell(1, numFotos);
 angGiro        = nan(1, numFotos);
 angIncCruda    = nan(1, numFotos);
@@ -88,10 +80,9 @@ try
         betaX = posturasPrueba(i, 1);
         betaY = posturasPrueba(i, 2);
 
-        % 1) Mover servos a la postura correspondiente
         moverPlataforma(betaX, betaY, puerto);
 
-        % 2) Mostrar cámara en vivo y esperar hasta que pulses una tecla
+        % Mostrar cámara en vivo y esperar hasta que pulses una tecla
         setappdata(figLive, 'capturar', false);
         figure(figLive); % Asegurar foco de teclado en la ventana de vídeo
 
@@ -109,7 +100,7 @@ try
             error('Ventana cerrada antes de completar las %d capturas.', numFotos);
         end
 
-        % 3) Capturar fotograma definitivo, corregir distorsión y analizar
+        % Capturar fotograma definitivo, corregir distorsión y analizar
         imgCruda     = snapshot(cam);
         imgCapturada = undistortImage(imgCruda, paramsCalibracion);
         imgs{i}      = imgCapturada;
@@ -117,7 +108,6 @@ try
         [~, ~, ~, ~, ~, ~, ~, ~, infoBase] = detectarBolas(imgCapturada);
         [angGiro(i), angIncCruda(i), sentIncCrudo(i), infos{i}] = calcularAnguloBase(imgCapturada, infoBase);
 
-        % 4) Guardar tara vectorial en la Foto 1 [0, 0] y ajustar externamente
         if i == 1 && ~isnan(angIncCruda(i))
             taraInc = [angIncCruda(i) * cosd(2 * sentIncCrudo(i)), ...
                        angIncCruda(i) * sind(2 * sentIncCrudo(i))];
@@ -152,10 +142,8 @@ if isgraphics(figLive)
 end
 clear cam;
 
-% =========================================================================
-% 5. TABLA COMPARATIVA: COMANDO SERVOS vs. MEDICIÓN CÁMARA
-% =========================================================================
-fprintf('\n============================== RESUMEN DE PRUEBA ==============================\n');
+% Tabla comparativa de resultados
+fprintf('\n---------- RESUMEN DE PRUEBA n');
 fprintf('%-6s | %-15s | %-9s | %-9s | %-10s | %-11s | %-15s\n', ...
     'Foto', 'Cmd [bX, bY]', 'Inc. Cmd', 'Giro (°)', 'Inc. Cruda', 'Inc. Ajust.', 'Sentido Ajust.');
 fprintf('---------------------------------------------------------------------------------\n');
@@ -172,11 +160,9 @@ for i = 1:numFotos
             i, bX, bY, incCmd, 'NaN', 'NaN', 'NaN', 'Sin base');
     end
 end
-fprintf('=================================================================================\n');
+fprintf('-----------------------\n');
 
-% =========================================================================
-% 6. VISUALIZACIÓN COMPARATIVA FINAL (CUADRÍCULA 2x4 DE LAS 8 CAPTURAS)
-% =========================================================================
+% Visualización de resultados
 figure('Name', 'Resultados en Todos los Ejes (8 Capturas)', 'Color', 'w', 'Position', [30, 50, 1520, 760]);
 for i = 1:numFotos
     ax = subplot(2, 4, i);
@@ -189,7 +175,6 @@ for i = 1:numFotos
     dibujarMascaraCaptura(ax, imgs{i}, infos{i}, sentIncCrudo(i), i);
 end
 
-% ================= FUNCIONES AUXILIARES DEL SCRIPT / CONTROL =================
 
 function [angAjustado, sentAjustado] = ajustarInclinacion2D(angCrudo, sentCrudo, taraVec, zonaMuerta)
     if isnan(angCrudo) || isnan(sentCrudo)

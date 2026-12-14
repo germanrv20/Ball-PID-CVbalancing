@@ -1,8 +1,5 @@
 function [betaX_IK,betaY_IK] = aplicarReposo(betaX,betaY)
 
-%% =====================================================
-%% NUEVO CERO / PUNTO DE REPOSO REAL
-%% =====================================================
 
 % Punto experimental donde la plataforma queda en reposo
 betaX0 = -1;
