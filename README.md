@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="ImgMascaras/MascarasBola/12-Resultado%20final.png" alt="Plataforma de equilibrado Ball-on-Plate con detección por visión artificial" width="720">
+<img src="docs/demo_trayectoria_circular.gif" alt="Demostración en vivo: seguimiento de trayectoria circular en la plataforma Ball-on-Plate" width="520">
 
 <br><br>
 
@@ -25,6 +25,7 @@
 <br>
 
 [Resumen](#resumen) ·
+[Demo](#demo) ·
 [Arquitectura y Hardware](#arquitectura) ·
 [Visión Artificial](#vision-artificial) ·
 [Cinemática Inversa](#cinematica-inversa) ·
@@ -54,6 +55,24 @@ A diferencia de los enfoques clásicos sensibles a la orientación de la cámara
 
 ---
 
+<a id="demo"></a>
+## Demostración en Funcionamiento
+
+A continuación se muestran dos vistas del sistema real operando en lazo cerrado a `30 FPS`: la puesta en marcha del banco experimental completo y el seguimiento visual cenital de la esfera (arriba en la cabecera puede verse en primer plano una órbita circular completa de $360^\circ$ con periodo $T = 6.5\,\text{s}$):
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/demo_montaje_en_marcha.gif" alt="Banco de pruebas completo en funcionamiento" width="100%"></td>
+    <td width="50%" align="center"><img src="ImgMascaras/MascarasBola/12-Resultado%20final.png" alt="Detección cenital de la plataforma y la esfera" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Banco de pruebas completo en operación (MATLAB, fuente conmutada, Arduino UNO y plataforma 2 GDL).</sub></td>
+    <td align="center"><sub>Seguimiento cenital en tiempo real: centroide de la placa (rojo) y posición de la bola (verde).</sub></td>
+  </tr>
+</table>
+
+---
+
 <a id="arquitectura"></a>
 ## Arquitectura del Sistema y Hardware
 
@@ -62,7 +81,7 @@ El lazo cerrado se divide en una **estación de cómputo en MATLAB** (adquisici�
 | Componente | Especificación | Función en el sistema |
 | :--- | :--- | :--- |
 | **Microcontrolador** | Elegoo / Arduino UNO R3 (`COM3`, `115200 bps`) | Recibe `q1,q2\n` por puerto serie y actualiza ambos servos en la misma iteración mediante `writeMicroseconds()`. |
-| **Actuadores** | 2 servomotores en pines `D9` y `D10` (`544–2400 µs`) | Inclinan la plataforma en $\beta_x$ y $\beta_y$ a través del mecanismo biela-manivela ($r = 22.1\,\text{mm}$, $L = 50.2\,\text{mm}$). |
+| **Actuadores** | 2 servomotores DM996 en pines `D9` y `D10` (`544–2400 µs`) | Inclinan la plataforma en $\beta_x$ y $\beta_y$ a través del mecanismo biela-manivela ($r = 22.1\,\text{mm}$, $L = 50.2\,\text{mm}$). |
 | **Alimentación** | Fuente conmutada externa dedicada | Suministra corriente estable a los servomotores evitando caídas de tensión o reinicios del Arduino. |
 | **Plataforma** | Disco circular azul ($R = 75\,\text{mm}$) + marcadores | Superficie de rodadura de alto contraste con pegatinas naranja ($+X$) y verde ($+Y$) situadas a $80\,\text{mm}$ del centro. |
 | **Sensor óptico** | Cámara cenital (`640 × 480`, `30 FPS`, `dt = 33.4 ms`) | Captura el plano completo de la plataforma y permite calibración intrínseca (`cameraCalibrate.m`). |
@@ -195,6 +214,9 @@ Ball-PID-CVbalancing/
 ├── ImgMascaras/
 │   ├── MascarasBola/                      # Secuencia paso a paso (1..12) del pipeline de detección de la bola
 │   └── MascarasEjes/                      # Secuencia paso a paso (1..12) de detección de marcadores y giro
+├── docs/
+│   ├── demo_trayectoria_circular.gif      # GIF optimizado: órbita circular 360° en primer plano
+│   └── demo_montaje_en_marcha.gif         # GIF optimizado: banco de pruebas completo en ejecución
 ├── Videos/
 │   ├── videoPrueba.mp4                    # Demostración de equilibrado en tiempo real
 │   └── VideoTrayectoriaCircular.mp4       # Demostración de seguimiento de trayectoria circular
